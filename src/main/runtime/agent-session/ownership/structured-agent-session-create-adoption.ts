@@ -38,6 +38,8 @@ export type StructuredAgentSessionCreateIntentInput = {
   forkFrom?: { sessionId: string; throughItemId: string }
   resumeFrom?: StructuredAgentSessionResumeSource
   structuredAgentCliSourceEvidence?: StructuredAgentCliSourceEvidence
+  /** A fresh Claude chat started on this account keeps it (`AgentSessionRecord.accountPin`). */
+  accountPin?: string
 }
 
 export function resolveCommittedStructuredAgentSessionAdoptionIntent(input: {
@@ -86,7 +88,8 @@ export function resolveCommittedStructuredAgentSessionAdoptionIntent(input: {
               ? { permissionMode: replay.record.permissionMode }
               : {})
           },
-          ...(replay.record.launchArgs ? { launchArgs: replay.record.launchArgs } : {})
+          ...(replay.record.launchArgs ? { launchArgs: replay.record.launchArgs } : {}),
+          ...(replay.record.accountPin ? { accountPin: replay.record.accountPin } : {})
         }
       : input.options
         ? { options: input.options }

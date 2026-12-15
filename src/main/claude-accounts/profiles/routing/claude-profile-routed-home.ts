@@ -13,9 +13,10 @@ export async function claudeRoutedHomeAsync(
     ClaudeProfileRouter,
     'selectedProfile' | 'savedAccount' | 'userConfigDir' | 'userHome'
   >,
-  availability: 'checked' | 'identity' = 'checked'
+  availability: 'checked' | 'identity' = 'checked',
+  pin?: string
 ): Promise<string | null> {
-  const profile = router.selectedProfile()
+  const profile = router.selectedProfile(pin)
   if (!profile) {
     return null
   }

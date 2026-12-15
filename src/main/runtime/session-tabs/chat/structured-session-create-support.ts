@@ -16,6 +16,8 @@ import {
   type StructuredAgentSessionCreateIntentInput
 } from '../../agent-session/ownership/structured-agent-session-create-adoption'
 import type { AgentSessionAttachParams } from '../../../native-chat/agent-session-wire/acquisition/structured-agent-session-attach'
+import { withClaudeAccountPin } from '../../../claude-accounts/selection/claude-account-pin'
+import type { AgentSessionExecutionLocation } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import { resolveHostStructuredAgentLaunchEnvironment } from '../../agent-session/launch/structured-agent-launch-support'
 import { structuredAgentCreateSupportAt } from '../../agent-session/launch/structured-agent-create-support-at'
 import type { StructuredAgentCreateSupportOptions } from '../../agent-session/launch/structured-agent-create-support-at'
@@ -148,12 +150,8 @@ export abstract class OrcaRuntimeWithGetStructuredAgentSessionCreateSupport exte
       | ((
           context: {
             launchEnv: NodeJS.ProcessEnv
-            location: {
-              executionHostId: string
-              wslDistro: string | null
-              workspaceId: string
-              workspaceKind: 'folder' | 'git-worktree'
-            }
+            location: AgentSessionExecutionLocation
+            accountPin?: string
           },
           permissionMode?: string
         ) => AgentSessionAccountHome | Promise<AgentSessionAccountHome>)
@@ -204,7 +202,11 @@ export abstract class OrcaRuntimeWithGetStructuredAgentSessionCreateSupport exte
       ? (await this.resolveRuntimeFileTarget(input.worktree)).worktree.path
       : ''
     const permissionMode = options?.[AGENT_CHAT_PERMISSION_MODE_OPTION_ID]
-    const selectedAccountHome = await resolveAccountHome({ launchEnv, location }, permissionMode)
+    // An adopted conversation stays where its transcript is, so only a fresh chat takes a pin.
+    const accountPin = resumeFrom ? undefined : input.accountPin
+    const selectedAccountHome = await withClaudeAccountPin(accountPin, location, (pinned) =>
+      resolveAccountHome({ launchEnv, location, ...pinned }, permissionMode)
+    )
     // Adoption pins the transcript's actual account home; fresh-create defaults may open a blank conversation under the old name.
     const adoption =
       resumeFrom && transcriptImport
@@ -237,6 +239,7 @@ export abstract class OrcaRuntimeWithGetStructuredAgentSessionCreateSupport exte
       provider: input.agent,
       agent: input.agent,
       accountHome: adoption ? adoption.accountHome : selectedAccountHome,
+      ...(accountPin ? { accountPin } : {}),
       ...(options ? { options } : {}),
       ...(input.resumeFrom && adoption
         ? {

@@ -60,7 +60,7 @@ type StructuredAgentSessionOutgrownRetirement = (
 
 type AccountReadsDeps = Pick<
   StructuredAgentSessionHostDeps,
-  'store' | 'adapter' | 'launchAccountHome'
+  'store' | 'adapter' | 'launchAccountHome' | 'launchAccountRetired'
 >
 
 function childAccountReads(deps: AccountReadsDeps, sessionId: string) {
@@ -70,7 +70,13 @@ function childAccountReads(deps: AccountReadsDeps, sessionId: string) {
       return record ? ((await deps.launchAccountHome?.(record, 'identity')) ?? null) : null
     },
     launchAccountKey: () => deps.adapter.launchAccountKey?.(sessionId) ?? null,
-    launchAuthRetired: () => deps.adapter.launchAuthRetired?.(sessionId) === true
+    launchAuthRetired: () => {
+      const record = deps.store.getRecord(sessionId)
+      return (
+        deps.adapter.launchAuthRetired?.(sessionId) === true ||
+        (!!record && deps.launchAccountRetired?.(record) === true)
+      )
+    }
   }
 }
 

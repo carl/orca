@@ -44,6 +44,7 @@ import {
 import { agentLaunchWorkspaceFactory } from './agent-launch-worktree-creation'
 import {
   assertAgentLaunchTargetAuthorized,
+  assertAgentLaunchAccountAuthorized,
   supportsAgentLaunch
 } from './agent-launch-target-authorization'
 import { resolveUnlaunchedIntent } from './agent-launch-intent-resolution'
@@ -253,6 +254,7 @@ export const AGENT_LAUNCH_METHODS = [
         throw new Error('agent_launch_replay_unsupported')
       }
       assertAgentLaunchTargetAuthorized(params.target, context)
+      assertAgentLaunchAccountAuthorized(params, context)
       try {
         return await runReplaySafeAgentLaunch(params, context)
       } catch (error) {
@@ -282,6 +284,7 @@ export async function launchAgentOnHost(
     throw new Error('agent_launch_unsupported')
   }
   assertAgentLaunchTargetAuthorized(params.target, host)
+  assertAgentLaunchAccountAuthorized(params, host)
   if (!operationId) {
     return runLegacyAgentLaunch(params, host)
   }

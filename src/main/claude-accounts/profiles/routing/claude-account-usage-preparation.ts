@@ -50,15 +50,16 @@ export function claudeHostLaunchEnv(
 
 export function claudeHostLaunchPreparation(
   router: Pick<ClaudeProfileRouter, 'routedHome' | 'systemDefaultHome' | 'launchEnv'>,
-  profile: ClaudeProfileDescriptor | null
+  profile: ClaudeProfileDescriptor | null,
+  pin?: string
 ): ClaudeRuntimeAuthPreparation {
-  const home = router.routedHome()
+  const home = router.routedHome('checked', pin)
   return {
     configDir: home ?? router.systemDefaultHome(),
     runtime: 'host',
     wslDistro: null,
     wslLinuxConfigDir: null,
-    envPatch: router.launchEnv(),
+    envPatch: router.launchEnv(pin),
     provenance: home ? `profile:${profile?.accountId}` : 'system',
     readingAccount: {
       accountId: home && profile ? profile.accountId : null,

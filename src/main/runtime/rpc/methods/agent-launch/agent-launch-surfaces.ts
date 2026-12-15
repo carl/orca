@@ -64,6 +64,7 @@ export function agentLaunchSurfaceFactory(
       chatOptions,
       sessionId: requested,
       tabId,
+      accountPin,
       withoutPrompt,
       firstMessage,
       signal
@@ -123,6 +124,7 @@ export function agentLaunchSurfaceFactory(
         ...(seeded?.model ? { optionsMode: 'replace-model-selection' as const } : {}),
         ...(seeded ? { options: seeded } : {}),
         ...(tabId ? { tabId } : {}),
+        ...(accountPin ? { accountPin } : {}),
         ...(atRest ? { atRest: true as const } : {}),
         ...(firstMessage ? { firstMessage } : {}),
         ...(firstMessage && isPersonRpcCaller(context)

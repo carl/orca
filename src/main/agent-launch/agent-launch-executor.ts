@@ -4,7 +4,6 @@ import { decideAgentLaunchIntentMode } from './agent-launch-intent-mode'
  * The host needs the created workspace to answer; a definitive refusal starts a terminal agent. */
 
 import { assertAgentPromptRequestActive } from '../runtime/terminal/input/agent-prompt-signals'
-import { parsePaneKey } from '../../shared/workspace-layout/stable-pane-id'
 import {
   type AgentLaunchResult,
   withoutReservedAgentCreateFields,
@@ -41,7 +40,9 @@ import {
 import {
   AgentLaunchStructuredSessionRefusedError,
   assertTerminalLaunchAdmissible,
+  assertTerminalFallbackAllowed,
   terminalLaunchInputs,
+  structuredLaunchInputs,
   type AgentLaunchStructuredSurface,
   type AgentLaunchWorkspaceFactory
 } from './agent-launch-surface-factories'
@@ -179,6 +180,7 @@ export async function openAgentLaunch(
       ) {
         throw error
       }
+      assertTerminalFallbackAllowed(intent, error)
       // Cancellation must prevent a fallback from starting a new agent and argv prompt.
       assertAgentPromptRequestActive(execution.signal)
       settled = downgradeAgentLaunchModeForStructuredRefusal(settled, vocabulary, settlement)
@@ -274,14 +276,12 @@ async function createSurface(
 ): Promise<CreatedSurface> {
   const { intent, surfaces } = execution
   if (settled.mode === 'structured') {
-    const reservedTabId = intent.paneKey ? parsePaneKey(intent.paneKey)?.tabId : undefined
     const session = await surfaces.createStructuredSession({
       worktreeId: workspace.worktreeId,
       agent: intent.agent,
       ...(intent.sessionOptions ? { options: intent.sessionOptions } : {}),
       ...(intent.chatOptions ? { chatOptions: intent.chatOptions } : {}),
-      ...(intent.sessionId ? { sessionId: intent.sessionId } : {}),
-      ...(reservedTabId ? { tabId: reservedTabId } : {}),
+      ...structuredLaunchInputs(intent),
       ...launchPromptCreateInputs(intent, execution.signal)
     })
     return {

@@ -39,6 +39,7 @@ import type {
   SwitchAccountHomeResolver
 } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import type { UsageLimitAccountScope } from '../recovery/structured-agent-session-usage-limit-account-scope'
+import type { StructuredAgentSessionLaunchAccountReads } from './structured-agent-session-launch-account-reads'
 import type {
   AgentSessionNamingError,
   AgentSessionStatusSummary
@@ -185,7 +186,7 @@ export type StructuredAgentSessionHostSession = {
   restartResume?: NonNullable<AgentSessionStatusSummary['restartResume']> & { operationId: string }
 }
 
-export type StructuredAgentSessionHostDeps = {
+export type StructuredAgentSessionHostDeps = StructuredAgentSessionLaunchAccountReads & {
   bindWorkerRuntime?: (id: string) => ((ran?: Record<string, string>) => void) | undefined
   readWorkerDockPresence?: (sessionId: string) => WorkerDockPresence | undefined
   /** The read gate's group membership, as a non-throwing predicate; absent means every session. */
@@ -316,13 +317,6 @@ export type StructuredAgentSessionHostDeps = {
   ephemeralSession?: (sessionId: string) => boolean
   /** True when the session may fall back to Ask after failing only Auto's CLI version gate. */
   autoVersionFallback?: (agent: string, installed: string, min: string, id: string) => boolean
-  /** The account home a start of this chat would launch under now, read without side effects;
-   *  null for an agent whose chats keep the account they were created on. The default read may
-   *  throw while that account's folder is missing; `identity` names it regardless. */
-  launchAccountHome?: (
-    record: AgentSessionRecord,
-    purpose?: 'read' | 'identity'
-  ) => Promise<AccountHome | null>
   /** The MCP servers a chat's agent launched with from Orca (a bot's own, the host list's), against
    *  what its next launch would get; a chat that got none never refreshes for tools. */
   launchTools?: {

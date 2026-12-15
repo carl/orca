@@ -1,4 +1,8 @@
 import type { OrderedAccountProvider } from '../../../shared/agent-accounts/provider-account-order'
+import {
+  CLAUDE_SYSTEM_ACCOUNT_PIN,
+  claudeAccountPinOf
+} from '../../../shared/agent-accounts/claude/claude-profile-routing'
 import type { AgentSessionRecord } from '../../../shared/agent-session/lifecycle/agent-session-record'
 import { withTimeoutResult } from '../../../shared/concurrency/promise-timeout-fallback'
 import {
@@ -155,7 +159,14 @@ export function onwardAdapterMethods(
         authAt: (rawId ? AGY_HOST_SELECTION.updatedAt(rawId) : undefined) ?? 0
       }
     }
-    const id = hostSelectionId(provider, s)
+    // A pinned chat continues on its own account, whatever is selected.
+    const pin = provider === 'claude' && record ? claudeAccountPinOf(record) : undefined
+    const id =
+      pin === undefined
+        ? hostSelectionId(provider, s)
+        : pin === CLAUDE_SYSTEM_ACCOUNT_PIN
+          ? null
+          : pin
     const accounts = provider === 'claude' ? s.claudeManagedAccounts : s.codexManagedAccounts
     return {
       id,

@@ -11,6 +11,9 @@ import { assertTerminalLaunchAdmissible } from '../../../../agent-launch/agent-l
 import type { AgentLaunchParams } from '../../../../../shared/rpc-contract/agent-launch/agent-launch-params'
 import { resolveAgentLaunchModeOnHost } from '../../../../agent-launch/agent-launch-mode'
 import { assertTuiAgentLaunchEnabled } from '../../../../agent-launch/disabled-agent-launch-refusal'
+import { resolveClaudeAccountPin } from '../../../../claude-accounts/selection/claude-account-pin'
+import { getClaudeProfileRouter } from '../../../../claude-accounts/profiles/routing/claude-profile-installed-router'
+import { OrchestrationError } from '../../../orchestration/orchestration-error'
 
 import type { EarlyAgentLaunchTab } from './agent-launch-tab-publication'
 
@@ -43,9 +46,10 @@ async function agentLaunchIntent(
   publishedPaneKey: string | undefined
 ): Promise<ResolvedAgentLaunchIntent> {
   const paneKey = publishedPaneKey ?? params.paneKey
+  const target = await agentLaunchTarget(params, runtime)
   return {
     agent: params.agent,
-    target: await agentLaunchTarget(params, runtime),
+    target,
     ...(params.prompt ? { prompt: params.prompt } : {}),
     ...(params.sessionOptions ? { sessionOptions: params.sessionOptions } : {}),
     ...(params.chatOptions ? { chatOptions: params.chatOptions } : {}),
@@ -60,7 +64,45 @@ async function agentLaunchIntent(
     ...(params.nativeChatDefault !== undefined
       ? { nativeChatDefault: params.nativeChatDefault }
       : {}),
-    ...(params.surface ? { surface: params.surface } : {})
+    ...(params.surface ? { surface: params.surface } : {}),
+    ...(params.account !== undefined
+      ? { accountPin: launchAccountPin(params, target, runtime) }
+      : {})
+  }
+}
+
+function launchAccountPin(
+  params: AgentLaunchParams,
+  target: AgentLaunchTarget,
+  runtime: OrcaRuntimeService
+): string {
+  if (params.agent !== 'claude') {
+    throw new OrchestrationError('invalid_argument', '--account is only supported for Claude.')
+  }
+  // A running agent's process keeps the account it started on.
+  if (params.reuseTerminal) {
+    throw new OrchestrationError(
+      'invalid_argument',
+      '--account cannot reuse a running terminal; it starts a new chat.'
+    )
+  }
+  // Accounts are this host's; an SSH workspace's agent runs where they are not.
+  if (target.kind === 'existing' && target.connectionId) {
+    throw new OrchestrationError('invalid_argument', '--account works in local workspaces only.')
+  }
+  if (!getClaudeProfileRouter()) {
+    throw new OrchestrationError(
+      'invalid_argument',
+      'This Orca host does not route Claude accounts, so it cannot start a chat on a chosen account.'
+    )
+  }
+  try {
+    return resolveClaudeAccountPin(runtime.requireStore().getSettings(), params.account ?? '')
+  } catch (error) {
+    throw new OrchestrationError(
+      'invalid_argument',
+      error instanceof Error ? error.message : String(error)
+    )
   }
 }
 

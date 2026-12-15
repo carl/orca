@@ -142,7 +142,13 @@ function createClaudeAdapter(
       deps.resolveClaudeCommand
     ),
     resolveWorkspacePath: deps.resolveWorkspacePath,
-    ...(resolveAccountHome ? { resolveAccountHome: () => resolveAccountHome('claude') } : {}),
+    ...(resolveAccountHome
+      ? {
+          // The account a start of this chat would use: its pin, else the selection.
+          resolveAccountHome: async (record) =>
+            (await deps.launchAccountHome?.(record)) ?? resolveAccountHome('claude')
+        }
+      : {}),
     resolveLaunch: composeStructuredLaunch(
       CLAUDE_STRUCTURED_AGENT,
       structuredAgentLaunchSources(context),

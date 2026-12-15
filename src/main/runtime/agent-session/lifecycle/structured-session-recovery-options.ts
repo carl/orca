@@ -8,6 +8,7 @@ import { agentSessionPinnedLaunchDirectory } from '../records/agent-session-reco
 import { structuredAgentRuntimeMetadata } from '../installation/structured-agent-runtime-metadata'
 import type { StructuredAgentTranscriptImport } from '../../../native-chat/conversation-adoption/structured-agent-cli-conversations'
 import { resolveSessionFilePath } from '../../../native-chat/session-file-resolver'
+import { claudeAccountPinOf } from '../../../../shared/agent-accounts/claude/claude-profile-routing'
 
 export type RecoveryContextCache = {
   key?: string
@@ -119,6 +120,8 @@ export async function structuredSessionRecoveryOptions(
     if (
       router &&
       record.provider === 'claude' &&
+      // A chat started on a chosen account stays there; moving the selection would not move it.
+      !claudeAccountPinOf(record) &&
       record.location.wslDistro === null &&
       metadata.launchFollowsSelection?.()
     ) {

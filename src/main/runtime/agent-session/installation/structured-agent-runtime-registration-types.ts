@@ -56,7 +56,16 @@ export type StructuredAgentAccountHomeRequest = {
   workspacePath: (() => Promise<string>) | null
   /** The permission mode a new chat starts in, when it names one. */
   permissionMode?: string
+  /** The account the chat was started on (`AgentSessionRecord.accountPin`); absent follows the
+   *  selection. */
+  accountPin?: string
 }
+
+/** What a caller of an account-home resolver names; the resolver adds the purpose and workspace. */
+export type StructuredAgentAccountHomeScope = Pick<
+  StructuredAgentAccountHomeRequest,
+  'launchEnv' | 'accountPin'
+> & { location?: StructuredAgentAccountHomeRequest['location'] }
 
 /** What resolving an account may ask of the runtime around it. */
 export type StructuredAgentAccountHomeServices = {

@@ -47,7 +47,9 @@ export async function readPickedAgentCommands(
         permissionMode,
         record,
         host.deps.configuredPermissionMode
-      )
+      ),
+      // Back on Claude, a chat started on a chosen account runs there.
+      ...(agent === 'claude' && record.accountPin ? { accountPin: record.accountPin } : {})
     })
   } catch {
     // An account the pick can't use (signed out, removed) won't resolve on a retry either.

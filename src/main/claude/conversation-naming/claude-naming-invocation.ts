@@ -1,4 +1,5 @@
 import type { AgentSessionRecord } from '../../../shared/agent-session/lifecycle/agent-session-record'
+import { claudeAccountPinOf } from '../../../shared/agent-accounts/claude/claude-profile-routing'
 import { requireLegacyAgentSessionAccountHome } from '../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import { getClaudeProfileRouter } from '../../claude-accounts/profiles/routing/claude-profile-installed-router'
 import { applyClaudeLaunchPreparation } from '../../claude-accounts/runtime-auth/environment'
@@ -44,7 +45,9 @@ export function claudeNamingInvocation(
       ? Promise.resolve(pinned)
       : sources.resolveWorkspacePath(record.location.workspaceId)
     const router = getClaudeProfileRouter()
-    const policy = router?.preparation()
+    // A pin names its account whatever is selected later; one since removed refuses below.
+    const accountPin = claudeAccountPinOf(record)
+    const selected = accountPin === undefined ? router?.preparation() : undefined
     const systemHome = router?.systemDefaultHome()
     const savedHome = requireLegacyAgentSessionAccountHome(record.accountHome).path
     return (async () => {
@@ -63,6 +66,7 @@ export function claudeNamingInvocation(
             : {})
       })
       const env = claudeChildEnv(resolved, undefined, { runtimeOnPath: false })
+      const policy = accountPin === undefined ? selected : router?.preparation(accountPin)
       const home = policy
         ? policy.provenance === 'system'
           ? env.CLAUDE_CONFIG_DIR?.trim() || systemHome || policy.configDir

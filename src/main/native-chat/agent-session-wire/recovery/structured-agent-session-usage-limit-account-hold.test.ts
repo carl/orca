@@ -515,3 +515,39 @@ it('keeps a moved cut schedulable when the only room reading is older than a day
   expect(holds.ready('chat', cut, now + 20_000)).toBe(false)
   expect(refreshes).toBe(1)
 })
+
+it('attributes a pinned and an unpinned chat to their own launch accounts, in either order', async () => {
+  const spent = { variable: 'CLAUDE_CONFIG_DIR', path: '/homes/a' }
+  const selected = { variable: 'CLAUDE_CONFIG_DIR', path: '/homes/b' }
+  const records = new Map<string, unknown>(
+    (['pinned', 'unpinned'] as const).map((id) => [
+      id,
+      {
+        provider: 'claude',
+        location: { wslDistro: null },
+        launchedAccount: { fence: 3, accountHome: spent },
+        lease: { runtimeFence: 3 },
+        ...(id === 'pinned' ? { accountPin: 'a' } : {})
+      }
+    ])
+  )
+  for (const order of [
+    ['pinned', 'unpinned'],
+    ['unpinned', 'pinned']
+  ] as const) {
+    const holds = new UsageLimitAccountHolds()
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: attribution reads only these fields
+    const host = {
+      store: { getRecord: (id: string) => records.get(id) ?? null },
+      // As the router resolves it: a pin keeps its account, the rest follow the selection.
+      launchAccountHome: async (record: { accountPin?: string }) =>
+        record.accountPin ? spent : selected
+    } as unknown as Parameters<UsageLimitAccountHolds['attribute']>[1]
+    holds.beginPass(SWITCHED)
+    for (const id of order) {
+      await holds.attribute(id, host, CUT, SWITCHED)
+    }
+    expect(holds.withSwitchReset('pinned', CUT).resetsAt).toBeUndefined()
+    expect(holds.withSwitchReset('unpinned', CUT).resetsAt).toBe(SWITCHED)
+  }
+})

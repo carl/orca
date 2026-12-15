@@ -3,6 +3,7 @@ import type { RuntimeStore } from '../../construction/runtime-store-contract'
 import { switchTargetHold } from './switch-target-hold'
 import { AGY_HOST_SELECTION } from '../../../antigravity/agy-account-selection'
 import { followAgyHostMove } from '../../../providers/accounts/automatic-antigravity-follow'
+import { claudeAccountPinOf } from '../../../../shared/agent-accounts/claude/claude-profile-routing'
 import type { OrderedAccountProvider } from '../../../../shared/agent-accounts/provider-account-order'
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
 import type { AgentSessionAccountHome } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
@@ -176,7 +177,12 @@ export function createHostAutomaticSwitchAdapters(
             import('../lifecycle/structured-session-recovery-options')
           ])
           return await switchAccountAfterLimit(
-            { ...input, provider },
+            {
+              ...input,
+              provider,
+              // A chat started on a chosen account stays there: it neither moves nor moves the selection.
+              cuts: input.cuts.filter((cut) => !(cut.record && claudeAccountPinOf(cut.record)))
+            },
             {
               lane: MANAGED_ACCOUNT_LANES[provider],
               settings: deps.settings,

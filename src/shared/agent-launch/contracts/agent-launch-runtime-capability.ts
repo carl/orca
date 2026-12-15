@@ -84,6 +84,10 @@ export const AGENT_LAUNCH_SETUP_TRUST_MISMATCH_RUNTIME_CAPABILITY =
 // structured chats at rest without submitting. Older hosts drop terminal drafts on agent.launch.
 export const AGENT_LAUNCH_DRAFT_PROMPT_RUNTIME_CAPABILITY = 'agent.launch.draft-prompt.v1' as const
 
+// Host-advertised: reads `account`, the Claude account a launched chat starts on and keeps, and
+// refuses it for a terminal. Older hosts strip the field and start on the selected account.
+export const AGENT_LAUNCH_ACCOUNT_RUNTIME_CAPABILITY = 'agent.launch.account.v1' as const
+
 export const AGENT_LAUNCH_RUNTIME_CAPABILITIES = [
   AGENT_LAUNCH_CHAT_OPTIONS_RUNTIME_CAPABILITY,
   AGENT_LAUNCH_SETTINGS_CAPABILITY,
@@ -105,5 +109,6 @@ export const AGENT_LAUNCH_RUNTIME_CAPABILITIES = [
   AGENT_LAUNCH_DSH_MODEL_RUNTIME_CAPABILITY,
   AGENT_LAUNCH_PLAIN_SESSION_ID_RUNTIME_CAPABILITY,
   AGENT_LAUNCH_SETUP_TRUST_MISMATCH_RUNTIME_CAPABILITY,
-  AGENT_LAUNCH_DRAFT_PROMPT_RUNTIME_CAPABILITY
+  AGENT_LAUNCH_DRAFT_PROMPT_RUNTIME_CAPABILITY,
+  AGENT_LAUNCH_ACCOUNT_RUNTIME_CAPABILITY
 ] as const

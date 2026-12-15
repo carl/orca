@@ -1,5 +1,6 @@
 import type { StructuredAgentId } from '../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import { structuredAgentRuntimeMetadata } from '../../agent-session/installation/structured-agent-runtime-metadata'
+import type { StructuredAgentAccountHomeScope } from '../../agent-session/installation/structured-agent-runtime-registration-types'
 import { getProfileUserDataPath } from '../../../orca-profiles/profile-storage-paths'
 import { resolveHostStructuredAgentLaunchEnvironment } from '../../agent-session/launch/structured-agent-launch-support'
 import { structuredAgentConfiguredArgs } from '../../../native-chat/agent-launch/structured-agent-configured-args'
@@ -14,6 +15,7 @@ import {
   type CodexPreparedLaunchAccount
 } from '../../../codex/structured/launch/codex-structured-launch-account'
 import type { AgentSessionRecord } from '../../../../shared/agent-session/lifecycle/agent-session-record'
+import { claudeAccountPinOf } from '../../../../shared/agent-accounts/claude/claude-profile-routing'
 import { normalizeRuntimePathForComparison } from '../../../../shared/file-access/cross-platform-path'
 import { normalizeCodexRuntimeSelection } from '../../../codex-accounts/account-management/runtime-selection'
 import { getCompatibleSelectedCodexHomePath } from '../../../ipc/pty/host-env/codex-home'
@@ -46,12 +48,16 @@ export abstract class OrcaRuntimeWithStructuredSessionAccountHome extends OrcaRu
     if (!registration) {
       return null
     }
-    return async ({ launchEnv, location }, permissionMode?: string) =>
+    return async (
+      { launchEnv, location, accountPin }: StructuredAgentAccountHomeScope,
+      permissionMode?: string
+    ) =>
       registration.resolveAccountHome(
         {
           launchEnv,
           location: location ?? null,
           purpose,
+          ...(accountPin ? { accountPin } : {}),
           ...(permissionMode ? { permissionMode } : {}),
           workspacePath:
             purpose === 'launch'
@@ -86,6 +92,7 @@ export abstract class OrcaRuntimeWithStructuredSessionAccountHome extends OrcaRu
     purpose: 'read' | 'identity' = 'read'
   ): Promise<AgentSessionAccountHome | null> {
     const { provider, location } = record
+    const accountPin = claudeAccountPinOf(record)
     const metadata = structuredAgentRuntimeMetadata(provider)
     // A chat with no conversation yet starts wherever the selection now points (its catalog read).
     const beforeFirstTurn =
@@ -99,7 +106,7 @@ export abstract class OrcaRuntimeWithStructuredSessionAccountHome extends OrcaRu
       beforeFirstTurn ? 'catalog' : purpose
     )
     const launchEnv = this.structuredAgentLaunchEnv(provider, this.requireStore().getSettings())
-    return (await read?.({ launchEnv, location })) ?? null
+    return (await read?.({ launchEnv, location, accountPin })) ?? null
   }
 
   /** This desktop selects the real System Default for Codex now: no managed account, and the
@@ -132,6 +139,7 @@ export abstract class OrcaRuntimeWithStructuredSessionAccountHome extends OrcaRu
     launchDirectory: string
   ): Promise<AgentSessionAccountHome | CodexPreparedLaunchAccount | null> {
     const { provider, location } = record
+    const accountPin = claudeAccountPinOf(record)
     if (!structuredAgentRuntimeMetadata(provider)?.launchFollowsSelection?.()) {
       return null
     }
@@ -142,7 +150,7 @@ export abstract class OrcaRuntimeWithStructuredSessionAccountHome extends OrcaRu
         ? normalizeCodexRuntimeSelection(this.requireStore().getSettings()).host
         : undefined
     const launchEnv = this.structuredAgentLaunchEnv(provider, this.requireStore().getSettings())
-    const home = (await prepare?.({ launchEnv, location })) ?? null
+    const home = (await prepare?.({ launchEnv, location, accountPin })) ?? null
     if (
       !home ||
       provider !== 'codex' ||
@@ -290,6 +298,8 @@ export abstract class OrcaRuntimeWithStructuredSessionAccountHome extends OrcaRu
       launchDirectory?: string
       /** ACP agents pick their backend by it, as chat creation does. */
       permissionMode?: string
+      /** The Claude account a chat switching back to Claude was started on. */
+      accountPin?: string
     }
   ): Promise<AgentSessionAccountHome> {
     const resolveAccountHome = this.structuredAgentAccountHomeResolver(
@@ -307,7 +317,7 @@ export abstract class OrcaRuntimeWithStructuredSessionAccountHome extends OrcaRu
     await this.accounts.prepareHostAgentLaunch(purpose === 'launch' ? agent : null)
     const launchEnv = this.structuredAgentLaunchEnv(agent, this.requireStore().getSettings())
     return resolveAccountHome(
-      { launchEnv, location: scope?.location ?? null },
+      { launchEnv, location: scope?.location ?? null, accountPin: scope?.accountPin },
       scope?.permissionMode
     )
   }

@@ -1,4 +1,5 @@
 import { bindWorkerRuntime } from '../../orchestration/workers/launch/worker-runtime'
+import { claudeAccountPinRetired } from '../../../claude-accounts/selection/claude-account-pin'
 import { crewChatStatusChange } from '../../orchestration/crew/crew-changes'
 import { resolveHostStructuredAgentLaunchEnvironment } from '../launch/structured-agent-launch-support'
 import {
@@ -180,6 +181,7 @@ export async function ensureRuntimeStructuredAgentSessionHost(
       },
       launchAccountHome: (record, purpose) =>
         context.resolveStructuredAgentLaunchAccountHome(record, purpose),
+      launchAccountRetired: claudeAccountPinRetired,
       resolveSwitchAccountHome: (agent, record, permissionMode) =>
         context.resolveStructuredAgentSwitchAccountHome(agent, record, permissionMode),
       canSwitchAntigravityAccount: (record) =>

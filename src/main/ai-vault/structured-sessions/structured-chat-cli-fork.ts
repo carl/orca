@@ -14,6 +14,10 @@ import type {
   AiVaultPrepareSessionResumeResult,
   AiVaultSessionResumePreparation
 } from '../../../shared/ai-vault/resume/ai-vault-resume-preparation'
+import {
+  CLAUDE_ACCOUNT_PIN_NO_TERMINAL_CONTINUE_MESSAGE,
+  claudeAccountPinOf
+} from '../../../shared/agent-accounts/claude/claude-profile-routing'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../shared/execution-host/execution-host'
 import { isWslUncPath } from '../../../shared/file-access/wsl-paths'
 import { agentSessionPinnedLaunchDirectory } from '../../runtime/agent-session/records/agent-session-record-launch-directory'
@@ -73,6 +77,9 @@ export async function prepareStructuredChatCliFork(
     !agentForksConversations(record.provider)
   ) {
     throw new Error('This chat has no saved conversation available on this host.')
+  }
+  if (claudeAccountPinOf(record)) {
+    throw new Error(CLAUDE_ACCOUNT_PIN_NO_TERMINAL_CONTINUE_MESSAGE)
   }
   // A terminal resume can't cut where the rewind did, so it would bring back the undone turns.
   if (

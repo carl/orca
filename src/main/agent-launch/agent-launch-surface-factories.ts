@@ -22,6 +22,9 @@ import {
 } from '../../shared/agent-launch/choices/agent-launch-model-preferences'
 import { OrchestrationError } from '../runtime/orchestration/orchestration-error'
 import { assertOpenCodeModelLaunchPreferencesAbsent } from '../opencode/model-launch/opencode-model-startup-plan'
+import { CLAUDE_ACCOUNT_PIN_CHATS_ONLY_MESSAGE } from '../../shared/agent-accounts/claude/claude-profile-routing'
+import { ClaudeAccountPinError } from '../claude-accounts/selection/claude-account-pin'
+import { parsePaneKey } from '../../shared/workspace-layout/stable-pane-id'
 
 /** Inject creation so orchestration can add subscriptions without duplicating launch sequencing. */
 export type AgentLaunchSurfaceFactory = {
@@ -34,6 +37,8 @@ export type AgentLaunchSurfaceFactory = {
     sessionId?: string
     /** Caller-reserved tab ID; omit to use the ID clients derive. */
     tabId?: string
+    /** The Claude account (saved id or `system`) the chat starts on and keeps. */
+    accountPin?: string
     /** Keep chat idle until the caller submits its first message. */
     withoutPrompt?: true
     firstMessage?: StructuredAgentSessionFirstMessage
@@ -153,12 +158,31 @@ function hasExplicitModelOrEffortOption(
   )
 }
 
+/** A refused chat on a chosen account never becomes a terminal, which would start on whichever
+ *  account its shell picks. */
+export function assertTerminalFallbackAllowed(intent: AgentLaunchIntent, refused: Error): void {
+  if (intent.accountPin !== undefined) {
+    throw new ClaudeAccountPinError(
+      `${refused.message} No terminal was started instead: --account applies to chats only.`
+    )
+  }
+}
+
+function launchNamesAccount(intent: AgentLaunchIntent | AgentLaunchParams): boolean {
+  return 'accountPin' in intent
+    ? intent.accountPin !== undefined
+    : 'account' in intent && intent.account !== undefined
+}
+
 /** Refuses, before anything exists, a terminal launch whose model/effort cannot reach its CLI,
  *  read as that terminal will receive it, after the shared preflight determines the actual route. */
 export function assertTerminalLaunchAdmissible(
   intent: AgentLaunchIntent | AgentLaunchParams,
   mode: AgentLaunchMode
 ): void {
+  if (mode === 'terminal' && launchNamesAccount(intent)) {
+    throw new OrchestrationError('invalid_argument', CLAUDE_ACCOUNT_PIN_CHATS_ONLY_MESSAGE)
+  }
   if (
     mode === 'terminal' &&
     isStructuredOnlyWorkerLaunchPreferences(intent.agent) &&
@@ -173,6 +197,18 @@ export function assertTerminalLaunchAdmissible(
     const options = mode === 'terminal' ? terminalLaunchOptions(intent) : intent.sessionOptions
     const preferences = toAgentLaunchPreferences(options, intent.agent)
     assertOpenCodeModelLaunchPreferencesAbsent(intent.agent, preferences)
+  }
+}
+
+/** A chat's caller-reserved identity and tab, and the account it starts on and keeps. */
+export function structuredLaunchInputs(
+  intent: Pick<AgentLaunchIntent, 'sessionId' | 'paneKey' | 'accountPin'>
+) {
+  const reservedTabId = intent.paneKey ? parsePaneKey(intent.paneKey)?.tabId : undefined
+  return {
+    ...(intent.sessionId ? { sessionId: intent.sessionId } : {}),
+    ...(reservedTabId ? { tabId: reservedTabId } : {}),
+    ...(intent.accountPin ? { accountPin: intent.accountPin } : {})
   }
 }
 

@@ -174,6 +174,8 @@ export type StructuredAgentSessionRuntimeDeps = StructuredAgentSessionTransportO
   canSwitchAntigravityAccount?: StructuredAgentSessionHostDeps['canSwitchAntigravityAccount']
   /** See `StructuredAgentSessionHostDeps.launchAccountHome`. */
   launchAccountHome?: StructuredAgentSessionHostDeps['launchAccountHome']
+  /** See `StructuredAgentSessionHostDeps.launchAccountRetired`. */
+  launchAccountRetired?: StructuredAgentSessionHostDeps['launchAccountRetired']
   /** See `StructuredAgentSessionHostDeps.launchTools`. */
   launchTools?: StructuredAgentSessionHostDeps['launchTools']
   /** This host's folder-trust choices for a Claude chat's start; absent writes no trust. */

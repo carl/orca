@@ -3,6 +3,7 @@ import { requireLegacyAgentSessionAccountHome } from '../../../../shared/agent-s
 import { resolveTuiAgentLaunchEnv } from '../../../../shared/agent-launch/choices/tui-agent-launch-defaults'
 import { overlayEnvironmentVariables } from '../../../../shared/shell/launch/environment-overlay'
 import { acpLaunchSpecFor } from '../../../acp/launch/acp-launch-registry'
+import { claudeAccountPinOf } from '../../../../shared/agent-accounts/claude/claude-profile-routing'
 import { getClaudeProfileRouter } from '../../../claude-accounts/profiles/routing/claude-profile-installed-router'
 import {
   claudeConfigDirEnvPatch,
@@ -36,7 +37,12 @@ export async function chatNamingAgentTarget(
       resolveTuiAgentLaunchEnv('claude', settings),
       process.platform
     )
-    const path = await resolveClaudeStructuredLaunchHome(getClaudeProfileRouter(), env, home.path)
+    const path = await resolveClaudeStructuredLaunchHome(
+      getClaudeProfileRouter(),
+      env,
+      home.path,
+      claudeAccountPinOf(record)
+    )
     const patch = claudeConfigDirEnvPatch(path, { env })
     return { kind: 'local', cwd, env: { CLAUDE_CONFIG_DIR: undefined, ...env, ...patch } }
   }

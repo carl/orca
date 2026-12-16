@@ -55,6 +55,9 @@ export type AgentLaunchIntent = {
   sessionId?: string
   /** Account routing env for a terminal agent (`agent.launch`'s `accountEnv`). Not a route input. */
   accountEnv?: Readonly<Record<string, string>>
+  /** The Claude account (saved id or `system`) this chat starts on and keeps; a terminal refuses
+   *  it. Not a route input. */
+  accountPin?: string
   /** `agent.launch`'s `nativeChatDefault`: the caller's chat default in place of the host's own. */
   nativeChatDefault?: boolean
   /** `agent.launch`'s `surface`: the user's pick for this launch, ahead of either default. */

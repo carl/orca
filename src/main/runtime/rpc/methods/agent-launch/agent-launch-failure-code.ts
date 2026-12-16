@@ -22,6 +22,7 @@ import type { TerminalSpawnDispatch } from '../../../../agent-launch/agent-launc
 import { FolderWorkspaceCreateRefusedError } from '../../../../project-groups/folder-workspace-create-refusal'
 import { WorktreeCreateSetupChoiceRefusedError } from '../../../workspaces/creation/worktree-create-setup-choice-refusal'
 import { AgentLaunchSurfaceUnavailableError } from '../../../../agent-launch/agent-launch-surface-refusal'
+import { ClaudeAccountPinError } from '../../../../claude-accounts/selection/claude-account-pin'
 
 /** Long enough for every code this path raises, with room for one a later guard adds. */
 const LAUNCH_FAILURE_CODE_MAX_LENGTH = 128
@@ -93,6 +94,10 @@ export function launchFailureWithoutEffectsCode(
   }
   if (error instanceof AgentLaunchPaneAlreadyLiveError && targetKind === 'existing') {
     return AGENT_LAUNCH_PANE_ALREADY_LIVE_CODE
+  }
+  // A chat refused its chosen account before it was created, and started no terminal instead.
+  if (error instanceof ClaudeAccountPinError && targetKind === 'existing') {
+    return agentLaunchFailureCode(error)
   }
   if (error instanceof AgentLaunchSessionAlreadyExistsError && targetKind === 'existing') {
     return AGENT_LAUNCH_SESSION_ALREADY_EXISTS_CODE

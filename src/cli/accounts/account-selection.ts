@@ -9,6 +9,10 @@ import type {
 } from '../../shared/agent-accounts/managed-account-types'
 import { getWslAccountTarget } from './account-wsl-location'
 import { getManagedAccountLookupNames } from '../../shared/agent-accounts/managed-account-display-names'
+import {
+  matchManagedAccount,
+  type ManagedAccountChoice
+} from '../../shared/agent-accounts/managed-account-lookup'
 import { formatAccountsBlock, formatDataAccounts } from './account-list-format'
 import { antigravityAccounts } from './antigravity-account-commands'
 import { assertDataAccountsSupported, listDataAccounts } from './data-account-commands'
@@ -19,9 +23,6 @@ type AccountAgent = (typeof ACCOUNT_AGENTS)[number]
 const AGENT_FLAG_HINT = 'Use --agent claude|codex|opencode|devin|antigravity.'
 const ACCOUNT_FLAG_HINT = 'Use --account <id|email|label|system> from `orca account list`.'
 
-/** One saved account and the names `--account` may call it by (email, label, subject). */
-type AccountChoice = { id: string; names: readonly (string | null | undefined)[] }
-
 /**
  * Every provider with saved accounts, behind one shape so select and rm resolve
  * `--account` the same way. Each operation prints its own result, which keeps the
@@ -31,7 +32,7 @@ type ProviderAccounts = {
   label: string
   /** Whether `system` (the provider's own sign-in, outside Orca's vault) can be selected. */
   hasSystemDefault: boolean
-  choices: () => Promise<AccountChoice[]>
+  choices: () => Promise<ManagedAccountChoice[]>
   list: () => Promise<void>
   select: (accountId: string | null) => Promise<void>
   remove: (accountId: string) => Promise<void>
@@ -175,15 +176,11 @@ function readAccountFlag(ctx: HandlerContext): string {
   return account.trim()
 }
 
-/**
- * Resolves `--account` to a saved account id: an exact id first, then a
- * case-insensitive email, label or subject. `system` is the provider's own sign-in
- * (null). A name shared by several accounts — one email in two organizations — is
- * refused with their ids rather than guessing which subscription to bill.
- */
+/** Resolves `--account` to a saved account id (`matchManagedAccount`); `system` is the provider's
+ *  own sign-in (null). */
 function resolveAccountId(
   label: string,
-  accounts: readonly AccountChoice[],
+  accounts: readonly ManagedAccountChoice[],
   query: string,
   { allowSystem }: { allowSystem: boolean }
 ): string | null {
@@ -198,31 +195,18 @@ function resolveAccountId(
 
 function resolveSavedAccountId(
   label: string,
-  accounts: readonly AccountChoice[],
+  accounts: readonly ManagedAccountChoice[],
   query: string
 ): string {
-  const byId = accounts.find((account) => account.id === query)
-  if (byId) {
-    return byId.id
-  }
-  const needle = query.toLowerCase()
-  const byName = accounts.filter((account) =>
-    account.names.some((name) => name?.toLowerCase() === needle)
-  )
-  if (byName.length === 1) {
-    return byName[0].id
-  }
-  if (byName.length > 1) {
-    throw new RuntimeClientError(
-      'invalid_argument',
-      `Several ${label} accounts match "${query}"; pass one of their ids: ${byName
-        .map((account) => account.id)
-        .join(', ')}.`
-    )
+  const match = matchManagedAccount(accounts, query)
+  if (match.kind === 'match') {
+    return match.id
   }
   throw new RuntimeClientError(
     'invalid_argument',
-    `No managed ${label} account matches "${query}". Run \`orca account list\` to see the saved accounts.`
+    match.kind === 'ambiguous'
+      ? `Several ${label} accounts match "${query}"; pass one of their ids: ${match.ids.join(', ')}.`
+      : `No managed ${label} account matches "${query}". Run \`orca account list\` to see the saved accounts.`
   )
 }
 

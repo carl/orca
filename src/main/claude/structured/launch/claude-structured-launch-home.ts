@@ -6,13 +6,15 @@ import { AgentSessionPreSpawnError } from '../../../native-chat/agent-session-wi
 import { resolveSessionFilePath } from '../../../native-chat/session-file-resolver'
 import { prepareClaudeLaunchAccount } from './claude-launch-account'
 
-/** Follow the current account selection and pin its environment for this launch. */
+/** Follow the chat's pin, else the current account selection, and pin its environment for this
+ *  launch. */
 export async function resolveClaudeStructuredLaunchHome(
   router: ClaudeProfileRouter | undefined,
   env: Record<string, string>,
-  recordHome: string
+  recordHome: string,
+  accountPin?: string
 ): Promise<string> {
-  return (await prepareClaudeLaunchAccount(router, env, recordHome)).home
+  return (await prepareClaudeLaunchAccount(router, env, recordHome, false, accountPin)).home
 }
 
 /** Where the chat last ran; launches follow the selection, so it can differ from the record's home. */

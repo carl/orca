@@ -5,6 +5,7 @@ import { AgentLaunchTargetForbiddenError } from '../../../../../shared/agent-lau
 import type { AgentLaunchTarget } from '../../../../../shared/agent-launch/contracts/agent-launch-intent'
 import { MOBILE_RPC_METHOD_ALLOWLIST } from '../../server/runtime-rpc-mobile-method-allowlist'
 import type { RpcContext } from '../../core'
+import { OrchestrationError } from '../../../orchestration/orchestration-error'
 
 const CREATE_METHOD_BY_TARGET_KIND = {
   'create-worktree': 'worktree.create',
@@ -32,4 +33,18 @@ export function supportsAgentLaunch(
     context.clientKind === undefined ||
     context.clientCapabilities?.includes(AGENT_LAUNCH_RUNTIME_CAPABILITY) === true
   )
+}
+
+/** A teammate may launch in a workspace shared with them, but which of the owner's accounts is
+ *  billed stays the owner's choice, as `accounts.selectClaude` does. */
+export function assertAgentLaunchAccountAuthorized(
+  params: { account?: string },
+  context: Pick<RpcContext, 'callerScope'>
+): void {
+  if (params.account !== undefined && context.callerScope?.kind === 'bot-share') {
+    throw new OrchestrationError(
+      'invalid_argument',
+      "--account is the Orca owner's choice; a teammate's launch runs on the account the owner selected."
+    )
+  }
 }

@@ -10,6 +10,7 @@ import { activeProviderContext } from '../../../../shared/agent-session/conversa
 import { getClaudeProfileRouter } from '../../../claude-accounts/profiles/routing/claude-profile-installed-router'
 import { requireLegacyAgentSessionAccountHome } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import { keptClaudeAgentAccountHome } from '../../relay/claude-kept-agent-account'
+import { claudeAccountPinOf } from '../../../../shared/agent-accounts/claude/claude-profile-routing'
 import { claudeStructuredPermissionOptions } from './claude-structured-permission-options'
 import {
   agentSessionProviderHandleKey,
@@ -121,6 +122,8 @@ export function claudeStructuredLaunchPart(
     const keptAccountHome = keptClaudeAgentAccountHome(record)
     const accountHome = keptAccountHome ?? requireLegacyAgentSessionAccountHome(record.accountHome)
     const router = getClaudeProfileRouter()
+    // A chat started on a chosen account keeps it on every respawn, whatever is selected since.
+    const accountPin = claudeAccountPinOf(record)
     const active = activeProviderContext(record)
     const head = active.head?.handle ?? null
     if (
@@ -163,7 +166,8 @@ export function claudeStructuredLaunchPart(
         router,
         probeEnv,
         accountHome.path,
-        followDesktopSelection
+        followDesktopSelection,
+        accountPin
       )
     }
     const launchFlags = resolveClaudeLaunchFlags(
@@ -239,7 +243,8 @@ export function claudeStructuredLaunchPart(
       router,
       baseEnv,
       accountHome.path,
-      followDesktopSelection
+      followDesktopSelection,
+      accountPin
     )
     const launchHome = accountRecipe.home
     // Read the config of the account directory the spawn pins, as session acquisition does.

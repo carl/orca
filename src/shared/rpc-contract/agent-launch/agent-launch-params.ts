@@ -113,7 +113,12 @@ export const AgentLaunch = lazyZodSchema(() =>
     nativeChatDefault: z.boolean().optional(),
     /** Explicit terminal runs CLI; proven-unsupported chat refuses before creation. Inside replay identity; unknown
      * values refuse. Clients must gate on agent.launch.surface.v1 because older hosts strip this field. */
-    surface: z.enum(AGENT_LAUNCH_SURFACES).optional()
+    surface: z.enum(AGENT_LAUNCH_SURFACES).optional(),
+    /** Claude chats only: a saved account's id, email or label, or `system`, the chat starts on instead
+     *  of the selection and keeps on every respawn; a launch that resolves to a terminal is refused.
+     *  Inside replay identity. Clients must gate on agent.launch.account.v1 because older hosts
+     *  strip this field. */
+    account: z.string().min(1).max(512).optional()
   })
 )
 

@@ -265,7 +265,9 @@ export abstract class OrcaRuntimeWithGetWorktreePs extends RuntimeChatWorkerEven
             worktree: `id:${record.location.workspaceId}`,
             location: record.location,
             launchDirectory: record.launchDirectory,
-            ...(permissionMode ? { permissionMode } : {})
+            ...(permissionMode ? { permissionMode } : {}),
+            // Back on Claude, a chat started on a chosen account returns to it.
+            ...(agent === 'claude' && record.accountPin ? { accountPin: record.accountPin } : {})
           }),
         prepareStructuredAgentLaunchAccountHome: (record, launchDirectory) =>
           this.prepareStructuredAgentLaunchAccountHome(record, launchDirectory),

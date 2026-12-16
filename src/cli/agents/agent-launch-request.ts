@@ -17,7 +17,8 @@ import {
   AGENT_LAUNCH_REPLAY_REQUIRED_RUNTIME_CAPABILITY,
   AGENT_LAUNCH_SURFACE_RUNTIME_CAPABILITY,
   AGENT_LAUNCH_PI_MODEL_RUNTIME_CAPABILITY,
-  AGENT_LAUNCH_DSH_MODEL_RUNTIME_CAPABILITY
+  AGENT_LAUNCH_DSH_MODEL_RUNTIME_CAPABILITY,
+  AGENT_LAUNCH_ACCOUNT_RUNTIME_CAPABILITY
 } from '../../shared/agent-launch/contracts/agent-launch-runtime-capability'
 import { createStructuredAgentSessionOperationId } from '../../shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
 import { parseAgentSessionOperationTimestamp } from '../../shared/agent-session/lifecycle/operations/agent-session-host-authority'
@@ -31,6 +32,7 @@ import {
   getRequiredStringFlagAllowingEmpty
 } from '../arguments/flags'
 import { RuntimeClientError } from '../runtime/connection/types'
+import { CLAUDE_ACCOUNT_PIN_CHATS_ONLY_MESSAGE } from '../../shared/agent-accounts/claude/claude-profile-routing'
 import type { RuntimeClient } from '../runtime/client'
 import type { RuntimeRpcSuccess } from '../../shared/remote-runtime/rpc/runtime-rpc-envelope'
 import { withCliAgentLaunchRecovery } from './agent-launch-recovery'
@@ -48,6 +50,8 @@ export type CliAgentLaunch = {
   sessionOptions?: Record<string, string>
   operationId?: string
   surface?: AgentLaunchSurface
+  /** `--account`: resolved on the host, which owns the saved accounts. */
+  account?: string
 }
 
 function readSurfaceFlag(flags: Flags): AgentLaunchSurface | undefined {
@@ -60,6 +64,32 @@ function readSurfaceFlag(flags: Flags): AgentLaunchSurface | undefined {
     throw new RuntimeClientError('invalid_argument', '--surface must be one of: chat, terminal')
   }
   return known
+}
+
+/** Present but empty refuses: `--account "$ACCOUNT"` with an unset variable must not start on the
+ *  selected account. */
+function readAccountFlag(
+  flags: Flags,
+  agent: TuiAgent,
+  surface: AgentLaunchSurface | undefined
+): string | undefined {
+  if (!flags.has('account')) {
+    return undefined
+  }
+  const account = getRequiredStringFlagAllowingEmpty(flags, 'account').trim()
+  if (!account) {
+    throw new RuntimeClientError(
+      'invalid_argument',
+      '--account needs a saved account id, email or label from `orca account list`, or `system`.'
+    )
+  }
+  if (agent !== 'claude') {
+    throw new RuntimeClientError('invalid_argument', '--account is only supported for Claude.')
+  }
+  if (surface === 'terminal') {
+    throw new RuntimeClientError('invalid_argument', CLAUDE_ACCOUNT_PIN_CHATS_ONLY_MESSAGE)
+  }
+  return account
 }
 
 export function parseCliAgent(value: string): TuiAgent {
@@ -88,6 +118,7 @@ export function readCliAgentLaunch(
     throw new RuntimeClientError(checked.refusal.code, checked.refusal.message)
   }
   const prompt = getOptionalPromptFlag(flags)
+  const account = readAccountFlag(flags, agent, surface)
   const operationId = flags.has('retry-launch')
     ? getRequiredStringFlagAllowingEmpty(flags, 'retry-launch')
     : undefined
@@ -97,6 +128,7 @@ export function readCliAgentLaunch(
   return {
     agent,
     ...(surface ? { surface } : {}),
+    ...(account ? { account } : {}),
     ...(operationId ? { operationId } : {}),
     ...(prompt !== undefined ? { prompt: { text: prompt, delivery: 'submit' as const } } : {}),
     ...(checked.preferences ? { sessionOptions: { ...checked.preferences } } : {})
@@ -141,6 +173,13 @@ export async function callAgentLaunch(
   }
   if (launch.surface && !capabilities.includes(AGENT_LAUNCH_SURFACE_RUNTIME_CAPABILITY)) {
     throw new RuntimeClientError('incompatible_runtime', SURFACE_UNSUPPORTED_MESSAGE)
+  }
+  // An older host would drop the account and start on the selected one.
+  if (launch.account && !capabilities.includes(AGENT_LAUNCH_ACCOUNT_RUNTIME_CAPABILITY)) {
+    throw new RuntimeClientError(
+      'incompatible_runtime',
+      'This Orca host cannot start an agent on a chosen account. Update Orca on the execution host, or omit --account.'
+    )
   }
   if (
     launch.agent === 'pi' &&

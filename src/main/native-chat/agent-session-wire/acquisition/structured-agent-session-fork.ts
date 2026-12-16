@@ -41,6 +41,8 @@ export async function prepareStructuredAgentSessionFork(
     provider: input.agent,
     agent: input.agent,
     accountHome: record.accountHome,
+    // A fork runs on the account its source was started on.
+    ...(record.accountPin ? { accountPin: record.accountPin } : {}),
     runtimeKind: 'native' as const,
     options: {
       ...record.options,

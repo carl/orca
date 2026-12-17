@@ -53,8 +53,13 @@ export function resolveCommittedStructuredAgentSessionAdoptionIntent(input: {
   options?: Readonly<Record<string, string>>
 }): AgentSessionAttachParams | null {
   const history = structuredAgentRuntimeMetadata(input.agent)?.sessionHistory
+  const operation =
+    input.callerKey && input.host
+      ? input.host.deps.store.getOperationRow(input.callerKey, input.envelope.clientOperationId)
+      : null
+  // A committed create replays what it committed, even if its account can no longer launch.
   const replay =
-    (input.resumeFrom || input.forkFrom) && input.callerKey && input.host && history
+    operation && input.callerKey && input.host && history
       ? findCommittedStructuredAgentSessionAdoptionReplay({
           agent: input.agent,
           providerSessionId: input.resumeFrom?.providerSessionId,
@@ -63,7 +68,7 @@ export function resolveCommittedStructuredAgentSessionAdoptionIntent(input: {
           callerKey: input.callerKey,
           operationId: input.envelope.clientOperationId,
           record: input.host.deps.store.getRecord(input.envelope.sessionId),
-          operations: input.host.deps.store.listOperationRows()
+          operations: [operation]
         })
       : null
   if (!replay || !agentSessionExecutionLocationsEqual(replay.record.location, input.location)) {
@@ -88,12 +93,12 @@ export function resolveCommittedStructuredAgentSessionAdoptionIntent(input: {
               ? { permissionMode: replay.record.permissionMode }
               : {})
           },
-          ...(replay.record.launchArgs ? { launchArgs: replay.record.launchArgs } : {}),
-          ...(replay.record.accountPin ? { accountPin: replay.record.accountPin } : {})
+          ...(replay.record.launchArgs ? { launchArgs: replay.record.launchArgs } : {})
         }
       : input.options
         ? { options: input.options }
         : {}),
+    ...(replay.record.accountPin ? { accountPin: replay.record.accountPin } : {}),
     ...(replay.providerHandle ? { adopt: { providerHandle: replay.providerHandle } } : {}),
     runtimeKind: 'native'
   }

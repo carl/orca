@@ -27,6 +27,7 @@ import type {
   StructuredAgentSessionFirstMessage
 } from '../../../../../../shared/agent-session/lifecycle/operations/structured-agent-session-create'
 import '../../../../../native-chat/agent-session-wire/options/structured-agent-session-options-read'
+import { decideChatLaunchAccount } from '../../../../../plugins/hooks/chat-agent-launch-plugin-hook'
 import { structuredAgentSessionOptionOverridesRefusal } from '../../../../../native-chat/agent-session-wire/options/structured-agent-session-option-intent'
 import type { StructuredAgentSessionCreateOptions } from '../../../../../native-chat/agent-session-wire/acquisition/structured-agent-session-create'
 import type { OrcaRuntimeService } from '../../../../orca-runtime'
@@ -77,6 +78,8 @@ export async function prepareStructuredAgentSessionCreateForWorktree(args: {
   beforeDelivery?: () => boolean
   /** A saved Claude account id or `system` the new chat starts on and keeps. */
   accountPin?: string
+  /** Told the account the chat starts on once `agent.launch.before` has decided it. */
+  onAccountDecided?: (accountPin: string | undefined) => void
 }): Promise<PreparedStructuredAgentSessionCreate> {
   const fork = args.forkFrom
   if (fork && (args.resumeFrom || args.options || args.optionsMode || args.atRest !== true)) {
@@ -93,9 +96,10 @@ export async function prepareStructuredAgentSessionCreateForWorktree(args: {
           (source) => args.runtime.getStructuredAgentCliSourceRoute(source)
         )
       : undefined)
+  const { accountPin, ensureHost, resolveCreateIntent } = await decideChatLaunchAccount(args)
   // Adoption replay may need the record loaded from disk before source discovery can be skipped.
-  let host = args.resumeFrom || args.forkFrom ? await args.ensureHost() : null
-  const resolved = await args.runtime.resolveStructuredAgentSessionCreateIntent({
+  let host = args.resumeFrom || args.forkFrom ? await ensureHost() : null
+  const resolved = await resolveCreateIntent({
     envelope: args.envelope,
     worktree: args.worktree,
     agent: args.agent,
@@ -103,14 +107,14 @@ export async function prepareStructuredAgentSessionCreateForWorktree(args: {
     structuredAgentCliSourceEvidence,
     ...(args.resumeFrom ? { resumeFrom: args.resumeFrom } : {}),
     ...(args.forkFrom ? { forkFrom: args.forkFrom } : {}),
-    ...(args.accountPin ? { accountPin: args.accountPin } : {})
+    ...(accountPin ? { accountPin } : {})
   })
   const attachFingerprint = computeAgentSessionPayloadFingerprint({
     method: 'agentSession.attach',
     sessionId: args.envelope.sessionId,
     fields: attachFingerprintFields({ ...resolved, envelope: args.envelope })
   })
-  host ??= await args.ensureHost()
+  host ??= await ensureHost()
   const priorOperation =
     args.atRest === undefined
       ? null
@@ -301,6 +305,8 @@ export async function createStructuredAgentSessionForWorktree(args: {
   beforeDelivery?: () => boolean
   /** A saved Claude account id or `system` the new chat starts on and keeps. */
   accountPin?: string
+  /** Told the account the chat starts on once `agent.launch.before` has decided it. */
+  onAccountDecided?: (accountPin: string | undefined) => void
 }): Promise<AgentSessionMutationResult<AgentSessionAttachResult>> {
   // An at-rest create's ledger row is keyed by its intent, as a client's create is.
   const envelope = args.atRest

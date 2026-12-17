@@ -13,6 +13,7 @@ import { isAgentSessionCreateAdmissionRefusal } from '../../../../../../shared/a
 import { AgentConversationCopyError } from '../../../../../native-chat/conversation-adoption/agent-conversation-copy-error'
 import { tuiAgentDisplayName } from '../../../../../../shared/agent-launch/catalog/tui-agent-display-names'
 import { ClaudeAccountPinError } from '../../../../../claude-accounts/selection/claude-account-pin'
+import { PluginHookDeniedError } from '../../../../../plugins/hooks/plugin-hook-dispatch'
 
 export type StructuredCreateRefused = { refusal: AgentSessionWireRefusal }
 
@@ -76,7 +77,7 @@ export async function resolveUncommittedStructuredCreate<TPrepared>(
     return await prepare()
   } catch (error) {
     // Kept as thrown, with its own code: as a refusal it would permit a fallback to a terminal.
-    if (error instanceof ClaudeAccountPinError) {
+    if (error instanceof ClaudeAccountPinError || error instanceof PluginHookDeniedError) {
       throw error
     }
     const refusal = precommitRefusal(error, agent)

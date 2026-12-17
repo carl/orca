@@ -81,7 +81,7 @@ export async function withClaudeAccountPin<T>(
   }
   if (location.wslDistro) {
     throw new ClaudeAccountPinError(
-      'A chat in a WSL workspace runs on the account selected inside WSL; --account works on this host only.'
+      'A chat in a WSL workspace runs on the account selected inside WSL, so it cannot start on a chosen account.'
     )
   }
   try {

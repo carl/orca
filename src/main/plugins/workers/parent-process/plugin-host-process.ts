@@ -255,11 +255,11 @@ export async function startPluginWorker(
         signal
       )
     },
-    runHook(event, payload, timeoutMs) {
+    runHook(event, payload, timeoutMs, fixed) {
       return sendPluginWorkerRequest(
         requests,
         WORKER_METHODS.runHook,
-        { event, payload },
+        { event, payload, ...(fixed && Object.keys(fixed).length > 0 ? { fixed } : {}) },
         timeoutMs,
         `hook ${event}`
       )

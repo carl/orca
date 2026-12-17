@@ -1,9 +1,8 @@
 import { PLUGIN_HOOK_SPECS } from '../../../../shared/plugins/events/plugin-hook-payloads'
-import { physicalWorkspaceOf } from '../../../../shared/workspace/identity/person-workspace-key'
 import { isRestoreSpawnIntent } from '../../../../shared/terminal/pty/admission/spawn-admission-contract'
 import type { TuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent'
-import { workspaceKindForWorktreeId } from '../../../../shared/agent-launch/contracts/workspace-launch-kind'
 import { pluginHookWanted, runPluginHook } from '../../../plugins/hooks/plugin-hook-dispatch'
+import { agentLaunchHookWorkspace } from '../../../plugins/hooks/agent-launch-hook-workspace'
 import { assertLegacyAiVaultResumeCommandAllowed } from '../../../ai-vault/structured-sessions/structured-session-ownership'
 import { addWslEnvKeys } from '../../../../shared/shell/wsl/wsl-env'
 
@@ -38,17 +37,13 @@ export async function applyAgentLaunchPluginHook<Args extends AgentSpawnArgs>(
   ) {
     return args
   }
-  // A teammate's own workspace is the kind of the Home it runs in; the hook runner names it so.
-  const kind = args.worktreeId
-    ? workspaceKindForWorktreeId(physicalWorkspaceOf(args.worktreeId))
-    : null
   const decided = await runPluginHook(
     'agent.launch.before',
     PLUGIN_HOOK_SPECS['agent.launch.before'].payload,
     {
       agent: launchAgent,
-      workspaceId: kind && kind !== 'floating' ? (args.worktreeId ?? null) : null,
-      workspaceKind: kind === 'folder' ? 'folder' : kind === 'git-worktree' ? 'worktree' : null,
+      ...agentLaunchHookWorkspace(args.worktreeId),
+      surface: 'terminal',
       ...(args.preAllocatedHandle ? { terminalId: args.preAllocatedHandle } : {}),
       command,
       env: {}

@@ -1,5 +1,5 @@
 import type { PluginHookName } from '../contributions/plugin-hook-contribution'
-import { PLUGIN_HOOK_SPECS } from '../events/plugin-hook-payloads'
+import { PLUGIN_HOOK_SPECS, type PluginHookSpec } from '../events/plugin-hook-payloads'
 import { isPluginJsonObject } from '../manifest/plugin-json-object'
 import { pluginWorkerHookDecisionSchema } from './plugin-worker-hooks'
 
@@ -16,8 +16,13 @@ export type PluginHookChainInput = {
   /** Readies the plugin (starts its worker), bounded by `startTimeoutMs`, not the deadline. */
   start?: (pluginKey: string) => Promise<unknown>
   startTimeoutMs?: number
-  /** Runs its handlers; rejects on crash or refusal. */
-  invoke: (pluginKey: string, payload: unknown, timeoutMs: number) => Promise<unknown>
+  /** Runs its handlers, each shown `fixed` (the fields Orca keeps); rejects on crash or refusal. */
+  invoke: (
+    pluginKey: string,
+    payload: unknown,
+    timeoutMs: number,
+    fixed: Readonly<Record<string, unknown>>
+  ) => Promise<unknown>
   log: (pluginKey: string, line: string) => void
   now: () => number
   /** Plugins listing the hook with `onError: "deny"`: their failure refuses the action. */
@@ -37,18 +42,29 @@ function withinDeadline<T>(work: Promise<T>, deadlineMs: number, what = 'timed o
   return Promise.race([work, deadline]).finally(() => clearTimeout(timer))
 }
 
+/** The `fixedOnceSet` fields the event starts set, which no handler in this run changes. */
+function fixedFields(spec: PluginHookSpec, payload: unknown): Record<string, unknown> {
+  const fixed: Record<string, unknown> = {}
+  for (const key of spec.fixedOnceSet ?? []) {
+    if (isPluginJsonObject(payload) && payload[key] !== undefined && payload[key] !== null) {
+      fixed[key] = payload[key]
+    }
+  }
+  return fixed
+}
+
 /** Applies only the fields the hook lets plugins change, then rechecks the whole payload. */
 function applyChange(
-  event: PluginHookName,
+  spec: PluginHookSpec,
+  mutable: readonly string[],
   current: unknown,
   changed: unknown
 ): { ok: true; payload: unknown } | { ok: false; reason: string } {
-  const spec = PLUGIN_HOOK_SPECS[event]
   if (!isPluginJsonObject(current) || !isPluginJsonObject(changed)) {
     return { ok: false, reason: 'next() was given something other than the event object' }
   }
   const candidate: Record<string, unknown> = { ...current }
-  for (const key of spec.mutable) {
+  for (const key of mutable) {
     if (Object.hasOwn(changed, key)) {
       candidate[key] = changed[key]
     }
@@ -74,6 +90,8 @@ export async function runPluginHookChain(
   const { event } = input
   const spec = PLUGIN_HOOK_SPECS[event]
   const deadlineMs = input.deadlineMs ?? spec.deadlineMs
+  const fixed = fixedFields(spec, input.payload)
+  const mutable = spec.mutable.filter((key) => !Object.hasOwn(fixed, key))
   let current = input.payload
   for (const pluginKey of input.participants) {
     const startedAt = input.now()
@@ -97,7 +115,7 @@ export async function runPluginHookChain(
         const startTimeoutMs = input.startTimeoutMs ?? deadlineMs
         await withinDeadline(input.start(pluginKey), startTimeoutMs, 'worker did not start')
       }
-      raw = await withinDeadline(input.invoke(pluginKey, current, deadlineMs), deadlineMs)
+      raw = await withinDeadline(input.invoke(pluginKey, current, deadlineMs, fixed), deadlineMs)
     } catch (error) {
       const denied = fail(errorText(error), error instanceof PluginHookParticipantGoneError)
       if (denied) {
@@ -114,7 +132,7 @@ export async function runPluginHookChain(
       continue
     }
     if (decision.data.decision === 'continue') {
-      const change = applyChange(event, current, decision.data.payload)
+      const change = applyChange(spec, mutable, current, decision.data.payload)
       if (change.ok) {
         current = change.payload
       } else {

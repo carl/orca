@@ -79,8 +79,10 @@ export async function firePluginDevHook(input: {
       worker = await service.eventDelivery.ensureWorker(plugin)
     },
     startTimeoutMs: PLUGIN_WORKER_READY_TIMEOUT_MS,
-    invoke: (_key, current, timeoutMs) =>
-      worker ? worker.runHook(event, current, timeoutMs) : Promise.reject(new Error('no worker')),
+    invoke: (_key, current, timeoutMs, fixed) =>
+      worker
+        ? worker.runHook(event, current, timeoutMs, fixed)
+        : Promise.reject(new Error('no worker')),
     log: (pluginKey, line) => service.eventDelivery.logWarning(pluginKey)(line),
     now: () => performance.now(),
     failsClosed: () =>

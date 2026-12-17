@@ -121,8 +121,9 @@ export function structuredLaunchFailure(error: unknown): StructuredLaunchFailure
     ...(holds ? { owner: refusal.details?.owner ?? null } : {})
   }
   const message = error instanceof Error ? error.message : undefined
+  // The host words these: a sign-in diagnostic, or a plugin's or chosen account's own reason.
   return failure.code === 'agent_session_operation_invalid' &&
-    failure.details?.reason === 'notSignedIn' &&
+    (failure.details?.reason === 'notSignedIn' || failure.details?.reason === 'launchRefused') &&
     message &&
     message !== failure.code
     ? { ...failure, causeText: message }

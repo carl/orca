@@ -33,7 +33,10 @@ import {
   prepareStructuredAgentSessionCreateForWorktree,
   structuredAgentSessionCreateIntentFingerprint
 } from './structured-agent-session-create'
-import { resolveUncommittedStructuredCreate } from './structured-agent-session-precommit-refusal'
+import {
+  chatRefusalKeepingChosenAccount,
+  resolveUncommittedStructuredCreate
+} from './structured-agent-session-precommit-refusal'
 import { expectingCreatorToReadPromptSuggestions } from './structured-agent-session-creator-reads'
 import { projectReceiptDeviceAttach } from '../subscriptions/structured-agent-session-receipt-devices'
 import {
@@ -108,45 +111,54 @@ async function resolveAndCommitStructuredAgentSessionCreate(
   ctx: RpcContext,
   capture?: (surface: StructuredSessionSurface) => void
 ) {
+  // The account agent.launch.before chose for the chat, which no terminal fallback may drop.
+  let chosenAccount: string | undefined
   // Before attach, return refusals instead of throwing so clients can distinguish no effects from unknown outcomes.
-  const prepared = await resolveUncommittedStructuredCreate(async () => {
-    if ('worktree' in params) {
-      const conflict = agentSessionFingerprintConflict(
-        params.envelope,
-        structuredAgentSessionCreateIntentFingerprint(params)
-      )
-      if (conflict) {
-        return { refusal: conflict }
-      }
-      return prepareStructuredAgentSessionCreateForWorktree({
-        runtime: ctx.runtime,
-        ensureHost: async () => {
-          await ensureHostInstalled(ctx)
-          return requireHost(ctx)
-        },
-        envelope: params.envelope,
-        worktree: params.worktree,
-        agent: params.agent,
-        caller: callerFor(ctx),
-        structuredAgentCliSourceEvidence: ctx.structuredAgentCliSourceEvidence,
-        ...(params.resumeFrom ? { resumeFrom: params.resumeFrom } : {}),
-        ...(params.forkFrom ? { forkFrom: params.forkFrom } : {}),
-        ...(params.tabId ? { tabId: params.tabId } : {}),
-        ...(params.optionsMode ? { optionsMode: params.optionsMode } : {}),
-        ...(params.options ? { options: params.options } : {}),
-        ...(params.firstMessage ? { firstMessage: params.firstMessage } : {}),
-        atRest: Boolean(
-          params.forkFrom ||
-          params.firstMessage ||
-          ctx.clientCapabilities?.includes(AGENT_SESSION_CREATE_MESSAGE_RUNTIME_CAPABILITY)
+  const prepared = await resolveUncommittedStructuredCreate(
+    async () => {
+      if ('worktree' in params) {
+        const conflict = agentSessionFingerprintConflict(
+          params.envelope,
+          structuredAgentSessionCreateIntentFingerprint(params)
         )
-      })
-    }
-    const { host, attachParams } = await resolveClientSuppliedAttach(params, ctx)
-    return { host, attachParams, tab: null }
-  }, params.agent)
+        if (conflict) {
+          return { refusal: conflict }
+        }
+        return prepareStructuredAgentSessionCreateForWorktree({
+          runtime: ctx.runtime,
+          ensureHost: async () => {
+            await ensureHostInstalled(ctx)
+            return requireHost(ctx)
+          },
+          envelope: params.envelope,
+          worktree: params.worktree,
+          agent: params.agent,
+          caller: callerFor(ctx),
+          onAccountDecided: (accountPin) => {
+            chosenAccount = accountPin
+          },
+          structuredAgentCliSourceEvidence: ctx.structuredAgentCliSourceEvidence,
+          ...(params.resumeFrom ? { resumeFrom: params.resumeFrom } : {}),
+          ...(params.forkFrom ? { forkFrom: params.forkFrom } : {}),
+          ...(params.tabId ? { tabId: params.tabId } : {}),
+          ...(params.optionsMode ? { optionsMode: params.optionsMode } : {}),
+          ...(params.options ? { options: params.options } : {}),
+          ...(params.firstMessage ? { firstMessage: params.firstMessage } : {}),
+          atRest: Boolean(
+            params.forkFrom ||
+            params.firstMessage ||
+            ctx.clientCapabilities?.includes(AGENT_SESSION_CREATE_MESSAGE_RUNTIME_CAPABILITY)
+          )
+        })
+      }
+      const { host, attachParams } = await resolveClientSuppliedAttach(params, ctx)
+      return { host, attachParams, tab: null }
+    },
+    params.agent,
+    'refuse'
+  )
   if ('refusal' in prepared) {
-    return { ok: false, refusal: prepared.refusal }
+    return { ok: false, refusal: chatRefusalKeepingChosenAccount(prepared.refusal, chosenAccount) }
   }
   try {
     // Nothing is created yet, so a close that came first refuses the create outright.
@@ -179,7 +191,12 @@ async function resolveAndCommitStructuredAgentSessionCreate(
     if (!selects && created.ok && workspaceId && ctx.pairedDeviceId) {
       await pickForCaller(ctx, workspaceId, created.value.sessionId)
     }
-    return projectReceiptDeviceAttach(created, ctx)
+    return projectReceiptDeviceAttach(
+      created.ok
+        ? created
+        : { ...created, refusal: chatRefusalKeepingChosenAccount(created.refusal, chosenAccount) },
+      ctx
+    )
   } finally {
     await prepared.attachParams.fork?.prepared.close()
   }

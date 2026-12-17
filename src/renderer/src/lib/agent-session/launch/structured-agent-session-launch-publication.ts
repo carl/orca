@@ -63,6 +63,10 @@ export function markStructuredAgentSessionLaunchPublished(
   if (state.callers.outcome === 'pending') {
     return true
   }
+  // The host refused to create it, so the listed tab is this client's own: it stays failed.
+  if (state.callers.outcome === 'failed' && state.failure?.details?.reason === 'launchRefused') {
+    return false
+  }
   if (state.intent.explicitLaunchOptions && state.intent.createMessageSupport !== true) {
     return false
   }

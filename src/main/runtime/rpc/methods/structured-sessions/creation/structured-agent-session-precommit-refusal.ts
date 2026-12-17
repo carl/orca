@@ -5,6 +5,7 @@ import {
   AGENT_SESSION_WIRE_REFUSAL_CODES,
   agentSessionRefusalFromReference,
   isAgentSessionRefusalError,
+  refuse,
   refuseUnclassified,
   type AgentSessionWireRefusal,
   type AgentSessionWireRefusalCode
@@ -13,6 +14,8 @@ import { isAgentSessionCreateAdmissionRefusal } from '../../../../../../shared/a
 import { AgentConversationCopyError } from '../../../../../native-chat/conversation-adoption/agent-conversation-copy-error'
 import { tuiAgentDisplayName } from '../../../../../../shared/agent-launch/catalog/tui-agent-display-names'
 import { ClaudeAccountPinError } from '../../../../../claude-accounts/selection/claude-account-pin'
+import { PluginHookDeniedError } from '../../../../../plugins/hooks/plugin-hook-dispatch'
+import { CHOSEN_ACCOUNT_NO_TERMINAL } from '../../../../../plugins/hooks/chat-launch-chosen-account'
 
 export type StructuredCreateRefused = { refusal: AgentSessionWireRefusal }
 
@@ -67,17 +70,39 @@ function precommitRefusal(error: unknown, agent?: string): AgentSessionWireRefus
   )
 }
 
+/** A new chat refused in its own words before anything was created; no client opens a terminal. */
+export function launchRefusedRefusal(message: string): AgentSessionWireRefusal {
+  return {
+    ...refuse('agent_session_operation_invalid', { reason: 'launchRefused' }, message),
+    createAttemptRefusedBeforeCommit: true
+  }
+}
+
+/** A terminal would start on the selected account, so a chat whose account the hook chose never falls back to one. */
+export function chatRefusalKeepingChosenAccount(
+  refusal: AgentSessionWireRefusal,
+  chosenAccount: string | undefined
+): AgentSessionWireRefusal {
+  return chosenAccount !== undefined && refusal.code === 'structured_agent_session_unsupported'
+    ? launchRefusedRefusal(`${refusal.message} ${CHOSEN_ACCOUNT_NO_TERMINAL}`)
+    : refusal
+}
+
 /** Convert throws only before attach; afterward failure cannot prove no session exists. Preserve explicit refusals unchanged. */
 export async function resolveUncommittedStructuredCreate<TPrepared>(
   prepare: () => Promise<TPrepared | StructuredCreateRefused>,
-  agent?: string
+  agent?: string,
+  // A deny or unusable account: `agent.launch` keeps the throw's own code; a client's create gets `launchRefused`.
+  launchRefusals: 'throw' | 'refuse' = 'throw'
 ): Promise<TPrepared | StructuredCreateRefused> {
   try {
     return await prepare()
   } catch (error) {
-    // Kept as thrown, with its own code: as a refusal it would permit a fallback to a terminal.
-    if (error instanceof ClaudeAccountPinError) {
-      throw error
+    if (error instanceof ClaudeAccountPinError || error instanceof PluginHookDeniedError) {
+      if (launchRefusals === 'throw') {
+        throw error
+      }
+      return { refusal: launchRefusedRefusal(error.message) }
     }
     const refusal = precommitRefusal(error, agent)
     return {

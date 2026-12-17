@@ -112,6 +112,8 @@ export const AGENT_SESSION_REFUSAL_REASONS = {
     'botToolsGatewayOutdated',
     /** Orca's launch preparation on the host failed before any agent process was spawned. */
     'launchPreparationFailed',
+    /** A plugin denied a new chat, or its chosen account is unusable; nothing was created and no terminal opens. */
+    'launchRefused',
     /** A terminal may still be writing the chat's conversation, so its agent did not start. */
     'conversationOpenInTerminal',
     'conversationOpenElsewhere',

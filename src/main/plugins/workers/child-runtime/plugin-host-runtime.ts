@@ -166,10 +166,12 @@ export function createPluginWorkerRuntime(
     }
     if (request.method === WORKER_METHODS.runHook) {
       try {
-        const { event, payload } = pluginWorkerHookParamsSchema.parse(request.params)
+        const { event, payload, fixed } = pluginWorkerHookParamsSchema.parse(request.params)
         const handlers = tables.hooks.get(event) ?? []
         const result = await withCancelSignal(request.id, (signal) =>
-          activeHookSignal.run(signal, () => runPluginWorkerHookHandlers(handlers, payload, signal))
+          activeHookSignal.run(signal, () =>
+            runPluginWorkerHookHandlers(handlers, payload, signal, fixed)
+          )
         )
         send(pluginResult(request.id, result))
       } catch (error) {

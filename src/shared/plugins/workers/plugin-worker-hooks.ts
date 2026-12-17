@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { PLUGIN_HOOK_NAMES } from '../contributions/plugin-hook-contribution'
+import { isPluginJsonObject } from '../manifest/plugin-json-object'
 
 /** What `next(event)` returns: the handler returns it to let the chain go on. */
 class PluginHookContinue {
@@ -13,7 +14,9 @@ export type PluginHookHandler = (event: unknown, next: PluginHookNext) => unknow
 export const pluginWorkerHookParamsSchema = lazyZodSchema(() =>
   z.object({
     event: z.enum(PLUGIN_HOOK_NAMES),
-    payload: z.unknown()
+    payload: z.unknown(),
+    /** Event fields Orca keeps for this run; each handler sees them, whatever an earlier one did. */
+    fixed: z.record(z.string(), z.unknown()).optional()
   })
 )
 
@@ -31,9 +34,15 @@ export type PluginWorkerHookDecision = z.infer<typeof pluginWorkerHookDecisionSc
 export async function runPluginWorkerHookHandlers(
   handlers: Iterable<PluginHookHandler>,
   payload: unknown,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  fixed: Readonly<Record<string, unknown>> = {}
 ): Promise<PluginWorkerHookDecision> {
-  let current = payload
+  // A copy per handler, so one that edits the event in place cannot show the next a changed fixed field.
+  const keepFixed = (event: unknown): unknown =>
+    Object.keys(fixed).length > 0 && isPluginJsonObject(event) && !Array.isArray(event)
+      ? { ...event, ...fixed }
+      : event
+  let current = keepFixed(payload)
   for (const handler of handlers) {
     if (signal?.aborted) {
       return { decision: 'continue', payload: current }
@@ -41,9 +50,11 @@ export async function runPluginWorkerHookHandlers(
     const next: PluginHookNext = (event) => new PluginHookContinue(event ?? current)
     const returned = await handler(current, next)
     if (returned instanceof PluginHookContinue) {
-      current = returned.event
+      current = keepFixed(returned.event)
     } else if (returned !== undefined && returned !== null) {
       return { decision: 'result', result: returned }
+    } else {
+      current = keepFixed(current)
     }
   }
   return { decision: 'continue', payload: current }

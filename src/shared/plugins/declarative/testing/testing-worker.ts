@@ -158,8 +158,8 @@ export async function mountWorker(module: WorkerModule, options: MountWorkerOpti
           event,
           payload: parsed.data,
           participants: ['worker'],
-          invoke: (_plugin, current) =>
-            runPluginWorkerHookHandlers(tables.hooks.get(event) ?? [], current),
+          invoke: (_plugin, current, _timeoutMs, fixed) =>
+            runPluginWorkerHookHandlers(tables.hooks.get(event) ?? [], current, undefined, fixed),
           log: (_plugin, line) => void logs.push(line),
           now: () => performance.now(),
           failsClosed: () => failsClosed.has(event)

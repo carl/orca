@@ -79,13 +79,13 @@ export function createPluginHookRunner(context: PluginHookHostContext): PluginHo
         },
         // Why the ready timeout: a start (normally done ahead by warming) is not handler time.
         startTimeoutMs: PLUGIN_WORKER_READY_TIMEOUT_MS,
-        invoke: async (pluginKey, current, timeoutMs) => {
+        invoke: async (pluginKey, current, timeoutMs, fixed) => {
           const worker = workers.get(pluginKey)
           const plugin = participants.get(pluginKey)
           if (!worker || !plugin) {
             throw new Error('the worker is not running')
           }
-          const decision = await worker.runHook(event, current, timeoutMs)
+          const decision = await worker.runHook(event, current, timeoutMs, fixed)
           // Why: a plugin disabled, removed or updated while it decided no longer speaks for Orca.
           if (!isSamePluginStillEnabled(plugin, context)) {
             throw new PluginHookParticipantGoneError(

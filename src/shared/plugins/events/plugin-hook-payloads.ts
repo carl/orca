@@ -14,12 +14,14 @@ const denyResultSchema = lazyZodSchema(() =>
   })
 )
 
-type PluginHookSpec = {
+export type PluginHookSpec = {
   payload: z.ZodObject
   /** What a handler may return to stop the chain; null when the hook only observes. */
   result: z.ZodType | null
   /** Payload fields `next(event)` may change; any other change is ignored. */
   mutable: readonly string[]
+  /** Mutable fields no handler changes once Orca starts them set, so each judges the value Orca uses. */
+  fixedOnceSet?: readonly string[]
   deadlineMs: number
   summary: string
 }
@@ -179,6 +181,7 @@ export const PLUGIN_HOOK_SPECS = {
     payload: agentLaunchBeforeHookPayloadSchema,
     result: denyResultSchema,
     mutable: ['command', 'env', 'accountId'],
+    fixedOnceSet: ['accountId'],
     deadlineMs: PLUGIN_HOOK_DEFAULT_DEADLINE_MS,
     summary:
       'Orca is about to start an agent CLI in a terminal, from any launcher (new tab, workspace create, CLI, automation, orchestration), or to create a new chat in a workspace (`surface: "chat"`: from the app, mobile, `orca agent launch`, orchestration or a bot). Change `command` or add `env` (terminals) or set `accountId` (Claude chats) with `next`, or return `{ deny }` to refuse the launch; a refused chat does not start as a terminal instead. An account the launch named (`orca agent launch --account`) can be denied but not changed. An account a plugin sets pins the chat as `--account` does: it never moves to another account, even at a usage limit, and cannot continue in a terminal. It is refused in an SSH workspace, so check the workspace first (`workspace.list` names its `hostId`). Restores of saved sessions are not hooked, nor are resumed or forked chats, or a client attaching a conversation it names with its location and account folder.'

@@ -24,6 +24,7 @@ import { OrchestrationError } from '../runtime/orchestration/orchestration-error
 import { assertOpenCodeModelLaunchPreferencesAbsent } from '../opencode/model-launch/opencode-model-startup-plan'
 import { CLAUDE_ACCOUNT_PIN_CHATS_ONLY_MESSAGE } from '../../shared/agent-accounts/claude/claude-profile-routing'
 import { ClaudeAccountPinError } from '../claude-accounts/selection/claude-account-pin'
+import { CHOSEN_ACCOUNT_NO_TERMINAL } from '../plugins/hooks/chat-launch-chosen-account'
 import { parsePaneKey } from '../../shared/workspace-layout/stable-pane-id'
 
 /** Inject creation so orchestration can add subscriptions without duplicating launch sequencing. */
@@ -98,7 +99,12 @@ export type AgentLaunchStructuredSurface = {
 export class AgentLaunchStructuredSessionRefusedError extends Error {
   readonly code: string
 
-  constructor(code: string, message: string) {
+  constructor(
+    code: string,
+    message: string,
+    /** The Claude account the chat was to start on, once chosen for it. */
+    readonly accountPin?: string
+  ) {
     super(message)
     this.name = 'AgentLaunchStructuredSessionRefusedError'
     this.code = code
@@ -160,11 +166,17 @@ function hasExplicitModelOrEffortOption(
 
 /** A refused chat on a chosen account never becomes a terminal, which would start on whichever
  *  account its shell picks. */
-export function assertTerminalFallbackAllowed(intent: AgentLaunchIntent, refused: Error): void {
+export function assertTerminalFallbackAllowed(
+  intent: AgentLaunchIntent,
+  refused: AgentLaunchStructuredSessionRefusedError
+): void {
   if (intent.accountPin !== undefined) {
     throw new ClaudeAccountPinError(
       `${refused.message} No terminal was started instead: --account applies to chats only.`
     )
+  }
+  if (refused.accountPin !== undefined) {
+    throw new ClaudeAccountPinError(`${refused.message} ${CHOSEN_ACCOUNT_NO_TERMINAL}`)
   }
 }
 

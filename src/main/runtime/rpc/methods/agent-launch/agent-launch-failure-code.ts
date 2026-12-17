@@ -23,6 +23,7 @@ import { FolderWorkspaceCreateRefusedError } from '../../../../project-groups/fo
 import { WorktreeCreateSetupChoiceRefusedError } from '../../../workspaces/creation/worktree-create-setup-choice-refusal'
 import { AgentLaunchSurfaceUnavailableError } from '../../../../agent-launch/agent-launch-surface-refusal'
 import { ClaudeAccountPinError } from '../../../../claude-accounts/selection/claude-account-pin'
+import { PluginHookDeniedError } from '../../../../plugins/hooks/plugin-hook-dispatch'
 
 /** Long enough for every code this path raises, with room for one a later guard adds. */
 const LAUNCH_FAILURE_CODE_MAX_LENGTH = 128
@@ -47,6 +48,7 @@ export function agentLaunchFailureMessage(
   return (
     formatTerminalStartFailure(error) ??
     (error instanceof OrchestrationError ||
+    error instanceof PluginHookDeniedError ||
     (error instanceof RuntimeLineageError &&
       error.code === LINEAGE_PARENT_AMBIGUOUS &&
       targetKind === 'create-worktree')
@@ -98,6 +100,10 @@ export function launchFailureWithoutEffectsCode(
   // A chat refused its chosen account before it was created, and started no terminal instead.
   if (error instanceof ClaudeAccountPinError && targetKind === 'existing') {
     return agentLaunchFailureCode(error)
+  }
+  // A plugin refused the chat before it was created; it never falls back to a terminal.
+  if (error instanceof PluginHookDeniedError && targetKind === 'existing') {
+    return error.code
   }
   if (error instanceof AgentLaunchSessionAlreadyExistsError && targetKind === 'existing') {
     return AGENT_LAUNCH_SESSION_ALREADY_EXISTS_CODE

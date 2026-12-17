@@ -94,8 +94,12 @@ export function agentLaunchSurfaceFactory(
         (withoutPrompt === true &&
           context.clientCapabilities?.includes(AGENT_SESSION_CREATE_MESSAGE_RUNTIME_CAPABILITY) ===
             true)
+      let decidedAccount: string | undefined
       const created = await createStructuredAgentSessionForWorktree({
         runtime: context.runtime,
+        onAccountDecided: (pin) => {
+          decidedAccount = pin
+        },
         ensureHost: async () => {
           await context.runtime.ensureStructuredAgentSessionHost()
           const host = requireInstalledHost()
@@ -145,7 +149,8 @@ export function agentLaunchSurfaceFactory(
         }
         throw new AgentLaunchStructuredSessionRefusedError(
           created.refusal.code,
-          created.refusal.message
+          created.refusal.message,
+          decidedAccount
         )
       }
       return {

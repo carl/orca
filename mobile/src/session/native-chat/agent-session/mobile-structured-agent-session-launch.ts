@@ -243,7 +243,7 @@ async function requestStructuredAgentSessionCreate(
   source: CreateSource = {},
   tabPlacement?: StructuredAgentSessionCreateParams['tabPlacement']
 ): Promise<MobileStructuredAgentCreateResult> {
-  const { forkFrom, resumeFrom } = source
+  const { forkFrom } = source
   const params = createParamsFor(agent, worktree, source, tabPlacement)
   rememberMobileCreatedStructuredSession(params.envelope.sessionId, worktree)
   let response
@@ -319,8 +319,8 @@ async function requestStructuredAgentSessionCreate(
       result.refusal.code,
       result.refusal.message,
       readAgentSessionRefusalReference(result.refusal),
-      // A resume refused before commit created nothing, so it says why rather than "unconfirmed".
-      !!resumeFrom && refusedBeforeCommit && isAgentSessionCreateAdmissionRefusal(result.refusal)
+      // A create refused before commit created nothing, so it says why rather than "unconfirmed".
+      refusedBeforeCommit && isAgentSessionCreateAdmissionRefusal(result.refusal)
     )
   }
   if (
